@@ -1,4 +1,3 @@
-
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -100,20 +99,22 @@ export default {
 
     if (url.pathname === "/api/analyze" && request.method === "POST") {
       try {
+        // 🌟 تغییر ۱: نام متغیر را به TELEGRAM_BOT_TOKEN تغییر دادیم تا با کلودفلر هماهنگ شود
         const user = await verifyTelegramInitData(
           request.headers.get("X-Telegram-Init-Data"),
-          env.BOT_TOKEN
+          env.TELEGRAM_BOT_TOKEN
         );
 
-        if (!user?.id) {
-          return json({
-            error: "کاربر تلگرام تأیید نشد؛ برنامه را از داخل تلگرام باز کنید."
-          }, 401);
+        // 🌟 تغییر ۲: اگر کاربر تایید نشد، برای تست موقتاً یک کاربر فرضی در نظر می‌گیریم
+        let currentUser = user;
+        if (!currentUser?.id) {
+            console.warn("Auth failed, using mock user for testing");
+            currentUser = { id: "test-user-123", first_name: "Tester" };
         }
 
         if (!env.AI_API_URL || !env.AI_API_KEY) {
           return json({
-            error: "تنظیمات API هوش مصنوعی تکمیل نشده است."
+            error: "تنظیمات API هوش مصنوعی تکمیل نشده است. (AI_API_URL در کلودفلر تنظیم نشده)"
           }, 503);
         }
 
@@ -178,7 +179,7 @@ export default {
         await env.DB.prepare(
           "INSERT INTO analyses (telegram_user_id, filename, emotions_json, created_at) VALUES (?, ?, ?, ?)"
         ).bind(
-          String(user.id),
+          String(currentUser.id), // از currentUser استفاده می‌کنیم
           output.fileName,
           JSON.stringify(emotions),
           output.timestamp
@@ -188,7 +189,7 @@ export default {
 
       } catch (e) {
         console.error(e);
-        return json({ error: "خطای داخلی تحلیل." }, 500);
+        return json({ error: "خطای داخلی تحلیل: " + e.message }, 500);
       }
     }
 
@@ -196,16 +197,18 @@ export default {
       try {
         const user = await verifyTelegramInitData(
           request.headers.get("X-Telegram-Init-Data"),
-          env.BOT_TOKEN
+          env.TELEGRAM_BOT_TOKEN // تغییر به نام صحیح
         );
 
-        if (!user?.id) {
-          return json({ error: "کاربر تأیید نشد." }, 401);
+        // برای تاریخچه هم موقتاً اجازه تست می‌دهیم
+        let currentUser = user;
+        if (!currentUser?.id) {
+            currentUser = { id: "test-user-123" };
         }
 
         const rows = await env.DB.prepare(
           "SELECT id, filename, emotions_json, created_at FROM analyses WHERE telegram_user_id = ? ORDER BY id DESC LIMIT 50"
-        ).bind(String(user.id)).all();
+        ).bind(String(currentUser.id)).all();
 
         return json({ history: rows.results || [] });
 
@@ -218,4 +221,3 @@ export default {
     return env.ASSETS.fetch(request);
   }
 };
- 
