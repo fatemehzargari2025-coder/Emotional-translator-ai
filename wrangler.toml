@@ -2,6 +2,10 @@ name = "emotional-translator-ai"
 main = "src-worker.js"
 compatibility_date = "2024-01-01"
 
+# 🌟 این خط به کلودفلر میگه فایل‌های HTML رو از کجا پیدا کنه
+[assets]
+directory = "./public"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "emotion-ai-db"
